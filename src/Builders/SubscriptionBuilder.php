@@ -7,6 +7,7 @@ namespace Vatly\Fluent\Builders;
 use DateTimeInterface;
 use InvalidArgumentException;
 use Vatly\API\Resources\Checkout;
+use Vatly\API\Types\Money;
 use Vatly\Fluent\Builders\Concerns\ManagesTestmode;
 use Vatly\Fluent\Contracts\ConfigurationInterface;
 use Vatly\Fluent\CustomerProfile;
@@ -94,6 +95,36 @@ class SubscriptionBuilder
     public function withBillingAddress(?array $billingAddress): static
     {
         $this->billingAddress = $billingAddress;
+
+        return $this;
+    }
+
+    /**
+     * Take a percentage off the subscription's first payment.
+     *
+     * Renewals are charged the full price. With a trial, the discount comes off
+     * the first payment after the trial, and stays on it when the plan or
+     * quantity changes during the trial. See
+     * {@see CheckoutBuilder::withPercentageDiscount()} for the accepted values.
+     */
+    public function withPercentageDiscount(int|float|string $percentage, ?string $description = null): static
+    {
+        $this->checkoutBuilder->withPercentageDiscount($percentage, $description);
+
+        return $this;
+    }
+
+    /**
+     * Take a fixed amount off the subscription's first payment.
+     *
+     * The amount is in EUR, on the plan's tax basis: including taxes on a
+     * tax-inclusive plan. Renewals are charged the full price. With a trial, the
+     * discount comes off the first payment after the trial. See
+     * {@see CheckoutBuilder::withAmountDiscount()} for the accepted values.
+     */
+    public function withAmountDiscount(Money|string $amount, ?string $description = null): static
+    {
+        $this->checkoutBuilder->withAmountDiscount($amount, $description);
 
         return $this;
     }

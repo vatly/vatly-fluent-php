@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Vatly\Fluent\Builders;
 
 use Vatly\API\Resources\Checkout;
+use Vatly\API\Types\Money;
 use Vatly\Fluent\Actions\CreateCheckout;
 use Vatly\Fluent\Builders\Concerns\ManagesTestmode;
 use Vatly\Fluent\CustomerProfile;
@@ -28,6 +29,9 @@ class CheckoutBuilder
 
     /** @var array<int, array<string, mixed>> */
     protected array $items = [];
+
+    /** @var array<int, array<string, mixed>> */
+    protected array $discounts = [];
 
     public function __construct(
         /** @readonly */
@@ -60,6 +64,7 @@ class CheckoutBuilder
             'metadata' => $this->metadata,
             'locale' => $this->locale,
             'billingAddress' => $this->billingAddress,
+            'discounts' => $this->discounts === [] ? null : $this->discounts,
         ], $overrides);
 
         if (($payload['metadata'] ?? null) === []) {
@@ -163,6 +168,62 @@ class CheckoutBuilder
     public function withBillingAddress(?array $billingAddress): static
     {
         $this->billingAddress = $billingAddress;
+
+        return $this;
+    }
+
+    /**
+     * Take a percentage off the checkout.
+     *
+     * Vatly spreads the discount over the products in proportion to their
+     * prices and takes it off each product's first payment; renewals are
+     * charged the full price. For a subscription on trial, that is its first
+     * payment after the trial. The percentage must be above 0 and below 100,
+     * with at most three decimals. The `description` (up to 255 characters) is
+     * shown on the checkout, the receipt and the invoice.
+     *
+     * Each call adds a discount. The API takes one discount per checkout for
+     * now and answers a second with a `422`.
+     */
+    public function withPercentageDiscount(int|float|string $percentage, ?string $description = null): static
+    {
+        return $this->addDiscount(['percentage' => $percentage], $description);
+    }
+
+    /**
+     * Take a fixed amount off the checkout.
+     *
+     * The amount is in EUR (a string such as `'10.00'`, or a {@see Money}) and on
+     * the same basis as the products' prices: excluding taxes on tax-exclusive
+     * products, including them on tax-inclusive ones. It must be below the
+     * subtotal of the products it discounts, counting a subscription on trial at
+     * its first payment. Vatly splits it over the products' first payments in
+     * proportion to their prices; renewals are charged the full price. A
+     * customer paying in another currency gets it converted at checkout.
+     *
+     * Each call adds a discount. The API takes one discount per checkout for
+     * now and answers a second with a `422`.
+     */
+    public function withAmountDiscount(Money|string $amount, ?string $description = null): static
+    {
+        $amount = is_string($amount) ? new Money('EUR', $amount) : $amount;
+
+        return $this->addDiscount(
+            ['amount' => ['value' => $amount->value, 'currency' => $amount->currency]],
+            $description,
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $discount
+     */
+    private function addDiscount(array $discount, ?string $description): static
+    {
+        if ($description !== null) {
+            $discount = ['description' => $description] + $discount;
+        }
+
+        $this->discounts[] = $discount;
 
         return $this;
     }

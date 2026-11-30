@@ -71,6 +71,36 @@ class SubscriptionBuilderTest extends TestCase
         $this->assertSame('de', $createCheckout->captured['locale']);
     }
 
+    public function test_create_threads_the_discount_into_the_checkout_payload_with_the_trial(): void
+    {
+        $createCheckout = $this->capturingCreateCheckout();
+
+        $checkoutBuilder = new CheckoutBuilder($this->customer, $createCheckout);
+        $builder = new SubscriptionBuilder($this->config, $this->customer, $checkoutBuilder);
+
+        $builder->toPlan('plan_pro')->withTrialDays(14)->withAmountDiscount('10.00', 'Launch')->create();
+
+        $this->assertIsArray($createCheckout->captured);
+        $this->assertSame(
+            [['description' => 'Launch', 'amount' => ['value' => '10.00', 'currency' => 'EUR']]],
+            $createCheckout->captured['discounts'],
+        );
+        $this->assertSame(14, $createCheckout->captured['products'][0]['trialDays']);
+    }
+
+    public function test_create_threads_a_percentage_discount_into_the_checkout_payload(): void
+    {
+        $createCheckout = $this->capturingCreateCheckout();
+
+        $checkoutBuilder = new CheckoutBuilder($this->customer, $createCheckout);
+        $builder = new SubscriptionBuilder($this->config, $this->customer, $checkoutBuilder);
+
+        $builder->toPlan('plan_pro')->withPercentageDiscount(20)->create();
+
+        $this->assertIsArray($createCheckout->captured);
+        $this->assertSame([['percentage' => 20]], $createCheckout->captured['discounts']);
+    }
+
     public function test_create_omits_locale_when_not_set(): void
     {
         $createCheckout = $this->capturingCreateCheckout();
