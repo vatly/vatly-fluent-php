@@ -44,7 +44,6 @@ class OneOffProductService
     {
         $product = $this->guardApiCall(fn () => $this->apiClient->oneOffProducts->create($payload, $filters));
 
-        assert($product instanceof OneOffProduct);
 
         return $product;
     }
@@ -58,7 +57,6 @@ class OneOffProductService
     {
         $product = $this->guardApiCall(fn () => $this->apiClient->oneOffProducts->get($id, $parameters));
 
-        assert($product instanceof OneOffProduct);
 
         return $product;
     }
@@ -77,7 +75,6 @@ class OneOffProductService
     {
         $product = $this->guardApiCall(fn () => $this->apiClient->oneOffProducts->update($id, $data, $filters));
 
-        assert($product === null || $product instanceof OneOffProduct);
 
         return $product;
     }
@@ -104,7 +101,6 @@ class OneOffProductService
     {
         $product = $this->guardApiCall(fn () => $this->apiClient->oneOffProducts->unarchive($id, $filters));
 
-        assert($product === null || $product instanceof OneOffProduct);
 
         return $product;
     }
@@ -123,7 +119,6 @@ class OneOffProductService
     ): OneOffProductCollection {
         $collection = $this->guardApiCall(fn () => $this->apiClient->oneOffProducts->page($startingAfter, $endingBefore, $limit, $parameters));
 
-        assert($collection instanceof OneOffProductCollection);
 
         return $collection;
     }

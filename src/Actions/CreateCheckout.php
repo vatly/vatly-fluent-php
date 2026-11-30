@@ -19,7 +19,6 @@ class CreateCheckout extends BaseAction
             $filters,
         ));
 
-        assert($checkout instanceof Checkout);
 
         return $checkout;
     }

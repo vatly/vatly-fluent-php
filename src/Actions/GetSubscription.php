@@ -15,7 +15,6 @@ class GetSubscription extends BaseAction
     {
         $subscription = $this->guardApiCall(fn () => $this->vatlyApiClient->subscriptions->get($subscriptionId, $parameters));
 
-        assert($subscription instanceof Subscription);
 
         return $subscription;
     }

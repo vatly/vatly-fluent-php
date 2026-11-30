@@ -15,7 +15,6 @@ class GetRefund extends BaseAction
     {
         $refund = $this->guardApiCall(fn () => $this->vatlyApiClient->refunds->get($refundId, $parameters));
 
-        assert($refund instanceof Refund);
 
         return $refund;
     }
