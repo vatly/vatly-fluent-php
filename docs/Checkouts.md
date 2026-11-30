@@ -48,6 +48,29 @@ Metadata is an object of string values: at most 50 keys, keys up to 40 character
 
 Both builders support `withLocale()` and `withBillingAddress()`. Address values prefill hosted fields; the customer can still edit them. A supplied country takes precedence over IP detection. A supplied tax ID is registered only when checkout is submitted.
 
+## Add a discount
+
+Take a percentage or a fixed EUR amount off the checkout. Both builders take the same methods:
+
+```php
+use Vatly\Fluent\CustomerProfile;
+
+$checkout = $vatly->subscriptionBuilder(new CustomerProfile(vatlyId: 'customer_example'))
+    ->toPlan('subscription_plan_example')
+    ->withTrialDays(14)
+    ->withPercentageDiscount(20, 'Launch offer')
+    ->create();
+```
+
+For a fixed amount, call `withAmountDiscount('10.00', 'Welcome')` instead. It takes a decimal string in EUR or a `Vatly\API\Types\Money`.
+
+- The discount reduces each product's first payment; renewals are charged the full price. For a subscription on trial, that is its first payment after the trial.
+- A fixed amount is on the products' tax basis: excluding taxes on tax-exclusive prices, including them on tax-inclusive ones. It must be below the subtotal it discounts.
+- The description, up to 255 characters, is shown on the checkout, the receipt and the invoice.
+- A checkout takes one discount for now. Each call adds one, so a second call returns a `422` from the API.
+
+The paid order lists the discount under `discounts`, and each line its share; see the [Discounts guide](https://docs.vatly.com/guides/discounts).
+
 ## Override a price
 
 Use decimal strings, not floats or integer cents, in an API product price:

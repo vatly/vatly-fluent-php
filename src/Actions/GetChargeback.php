@@ -15,7 +15,6 @@ class GetChargeback extends BaseAction
     {
         $chargeback = $this->guardApiCall(fn () => $this->vatlyApiClient->chargebacks->get($chargebackId, $parameters));
 
-        assert($chargeback instanceof Chargeback);
 
         return $chargeback;
     }

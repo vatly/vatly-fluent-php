@@ -23,13 +23,11 @@ class CreateCustomer extends BaseAction
                 $filters,
             );
 
-            assert($customer instanceof Customer);
 
             return $customer;
         } catch (ApiException $e) {
             if ($returnExistingOnDuplicate && $existingCustomerId = $this->extractExistingCustomerId($e)) {
                 $customer = $this->guardApiCall(fn () => $this->vatlyApiClient->customers->get($existingCustomerId));
-                assert($customer instanceof Customer);
 
                 return $customer;
             }

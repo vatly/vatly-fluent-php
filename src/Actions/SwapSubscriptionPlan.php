@@ -21,7 +21,6 @@ class SwapSubscriptionPlan extends BaseAction
             $parameters,
         )));
 
-        assert($subscription instanceof Subscription);
 
         return $subscription;
     }

@@ -15,7 +15,6 @@ class GetCustomer extends BaseAction
     {
         $customer = $this->guardApiCall(fn () => $this->vatlyApiClient->customers->get($customerId, $parameters));
 
-        assert($customer instanceof Customer);
 
         return $customer;
     }

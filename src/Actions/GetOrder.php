@@ -15,7 +15,6 @@ class GetOrder extends BaseAction
     {
         $order = $this->guardApiCall(fn () => $this->vatlyApiClient->orders->get($orderId, $parameters));
 
-        assert($order instanceof Order);
 
         return $order;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Vatly\Fluent\Tests\Builders;
 
 use Vatly\API\Resources\Checkout;
+use Vatly\API\Types\Money;
 use Vatly\Fluent\Actions\CreateCheckout;
 use Vatly\Fluent\Builders\CheckoutBuilder;
 use Vatly\Fluent\CustomerProfile;
@@ -211,6 +212,62 @@ class CheckoutBuilderTest extends TestCase
             redirectUrlSuccess: 'https://example.com/success',
             redirectUrlCanceled: 'https://example.com/canceled',
         );
+    }
+
+    public function test_it_omits_discounts_from_payload_by_default(): void
+    {
+        $this->assertArrayNotHasKey('discounts', $this->builder->payload());
+    }
+
+    public function test_it_adds_a_percentage_discount_with_its_description(): void
+    {
+        $this->builder->withPercentageDiscount('12.5', 'Black Friday');
+
+        $this->assertSame(
+            [['description' => 'Black Friday', 'percentage' => '12.5']],
+            $this->builder->payload()['discounts'],
+        );
+    }
+
+    public function test_it_sends_a_string_amount_discount_in_eur_without_a_description(): void
+    {
+        $this->builder->withAmountDiscount('10.00');
+
+        $this->assertSame(
+            [['amount' => ['value' => '10.00', 'currency' => 'EUR']]],
+            $this->builder->payload()['discounts'],
+        );
+    }
+
+    public function test_it_sends_a_money_amount_discount_as_given(): void
+    {
+        $this->builder->withAmountDiscount(new Money('EUR', '7.50'), 'Welcome');
+
+        $this->assertSame(
+            [['description' => 'Welcome', 'amount' => ['value' => '7.50', 'currency' => 'EUR']]],
+            $this->builder->payload()['discounts'],
+        );
+    }
+
+    public function test_each_discount_call_appends_in_order(): void
+    {
+        // The API takes the list in order and rejects a second entry for now;
+        // the builder does not drop or replace earlier calls.
+        $this->builder->withPercentageDiscount(10)->withAmountDiscount('5.00');
+
+        $this->assertSame(
+            [['percentage' => 10], ['amount' => ['value' => '5.00', 'currency' => 'EUR']]],
+            $this->builder->payload()['discounts'],
+        );
+    }
+
+    public function test_payload_overrides_replace_the_builder_discounts(): void
+    {
+        $this->builder->withPercentageDiscount(10);
+
+        $payload = $this->builder->payload(['discounts' => [['percentage' => 20]]]);
+
+        $this->assertSame([['percentage' => 20]], $payload['discounts']);
     }
 
     private function createMockCreateCheckout(): CreateCheckout

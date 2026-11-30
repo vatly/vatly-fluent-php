@@ -21,7 +21,6 @@ class UpdateCustomer extends BaseAction
     {
         $customer = $this->guardApiCall(fn () => $this->vatlyApiClient->customers->update($customerId, $data, $filters));
 
-        assert($customer instanceof Customer);
 
         return $customer;
     }

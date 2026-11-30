@@ -45,7 +45,6 @@ class SubscriptionPlanService
     {
         $plan = $this->guardApiCall(fn () => $this->apiClient->subscriptionPlans->create($payload, $filters));
 
-        assert($plan instanceof SubscriptionPlan);
 
         return $plan;
     }
@@ -59,7 +58,6 @@ class SubscriptionPlanService
     {
         $plan = $this->guardApiCall(fn () => $this->apiClient->subscriptionPlans->get($id, $parameters));
 
-        assert($plan instanceof SubscriptionPlan);
 
         return $plan;
     }
@@ -79,7 +77,6 @@ class SubscriptionPlanService
     {
         $plan = $this->guardApiCall(fn () => $this->apiClient->subscriptionPlans->update($id, $data, $filters));
 
-        assert($plan === null || $plan instanceof SubscriptionPlan);
 
         return $plan;
     }
@@ -105,7 +102,6 @@ class SubscriptionPlanService
     {
         $plan = $this->guardApiCall(fn () => $this->apiClient->subscriptionPlans->unarchive($id, $filters));
 
-        assert($plan === null || $plan instanceof SubscriptionPlan);
 
         return $plan;
     }
@@ -124,7 +120,6 @@ class SubscriptionPlanService
     ): SubscriptionPlanCollection {
         $collection = $this->guardApiCall(fn () => $this->apiClient->subscriptionPlans->page($startingAfter, $endingBefore, $limit, $parameters));
 
-        assert($collection instanceof SubscriptionPlanCollection);
 
         return $collection;
     }

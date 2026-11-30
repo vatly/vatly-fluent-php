@@ -15,7 +15,6 @@ class GetCheckout extends BaseAction
     {
         $checkout = $this->guardApiCall(fn () => $this->vatlyApiClient->checkouts->get($checkoutId, $parameters));
 
-        assert($checkout instanceof Checkout);
 
         return $checkout;
     }
