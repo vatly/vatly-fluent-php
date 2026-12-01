@@ -253,10 +253,11 @@ class SubscriptionHandle
     }
 
     /**
-     * Cancel the subscription at Vatly.
+     * Cancel the subscription at Vatly at the end of the current period
+     * (grace period).
      *
      * The webhook reaction is responsible for updating the local end date
-     * once Vatly confirms (immediate vs. grace period).
+     * once Vatly confirms it.
      */
     public function cancel(): void
     {

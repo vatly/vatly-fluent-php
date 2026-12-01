@@ -30,7 +30,7 @@ The next renewal uses the new price. Each method also accepts an options array f
 
 ## Cancel and resume
 
-Request cancellation:
+Cancel at the end of the current period (grace period):
 
 ```php
 $vatly->subscription($localSubscription)->cancel();
