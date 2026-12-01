@@ -56,7 +56,7 @@ class Vatly
      * plugins bundle this package with php-scoper, which can break
      * `Composer\InstalledVersions`.
      */
-    public const VERSION = '0.8.0-alpha.38';
+    public const VERSION = '0.8.0-alpha.39';
 
     private VatlyApiClient $apiClient;
 
