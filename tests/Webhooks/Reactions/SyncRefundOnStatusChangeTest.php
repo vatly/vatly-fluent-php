@@ -15,7 +15,9 @@ use Vatly\API\Webhooks\Events\RefundCanceled;
 use Vatly\API\Webhooks\Events\RefundCompleted;
 use Vatly\API\Webhooks\Events\RefundFailed;
 use Vatly\Fluent\Tests\TestCase;
+use Vatly\API\Resources\RefundLineCollection;
 use Vatly\API\Types\Money;
+use Vatly\API\VatlyApiClient;
 use Vatly\API\Types\TaxSummaryCollection;
 use Vatly\Fluent\Webhooks\Reactions\SyncRefundOnStatusChange;
 
@@ -45,19 +47,21 @@ class SyncRefundOnStatusChangeTest extends TestCase
 
     public function test_it_updates_an_existing_refund_with_the_new_status(): void
     {
+        $lines = new RefundLineCollection(new VatlyApiClient(), 0, null);
         $existing = Mockery::mock(RefundInterface::class);
         $repo = Mockery::mock(RefundRepositoryInterface::class);
         $repo->shouldReceive('findByVatlyId')->with('refund_1')->once()->andReturn($existing);
-        $repo->shouldReceive('update')->once()->with($existing, Mockery::on(function (UpdateRefundData $data) {
+        $repo->shouldReceive('update')->once()->with($existing, Mockery::on(function (UpdateRefundData $data) use ($lines) {
             return $data->status === 'refunded' && $data->total === 9900 && $data->currency === 'EUR'
-                && $data->metadata === ['ticketId' => 'SUPPORT-12345'];
+                && $data->metadata === ['ticketId' => 'SUPPORT-12345']
+                && $data->lines === $lines;
         }))->andReturn($existing);
 
         $bindings = Mockery::mock(CustomerBindingRepository::class);
         $bindings->shouldNotReceive('record');
 
         $reaction = new SyncRefundOnStatusChange($repo, $bindings);
-        $reaction->handle($this->event(RefundCompleted::class, 'refunded', ['ticketId' => 'SUPPORT-12345']));
+        $reaction->handle($this->event(RefundCompleted::class, 'refunded', ['ticketId' => 'SUPPORT-12345'], $lines));
     }
 
     public function test_it_stores_a_new_refund_resolving_host_customer_from_bindings(): void
@@ -104,7 +108,7 @@ class SyncRefundOnStatusChangeTest extends TestCase
      * @param class-string $class
      * @param array<string, mixed>|null $metadata
      */
-    private function event(string $class, string $status, ?array $metadata = null): object
+    private function event(string $class, string $status, ?array $metadata = null, ?RefundLineCollection $lines = null): object
     {
         return new $class(
             'cus_1',
@@ -116,6 +120,7 @@ class SyncRefundOnStatusChangeTest extends TestCase
             'ord_original_1',
             true,
             metadata: $metadata,
+            lines: $lines,
         );
     }
 }
