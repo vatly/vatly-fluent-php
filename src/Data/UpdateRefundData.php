@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vatly\Fluent\Data;
 
+use Vatly\API\Resources\RefundLineCollection;
 use Vatly\API\Types\TaxSummaryCollection;
 
 /**
@@ -26,5 +27,11 @@ class UpdateRefundData
          * @var array<string, mixed>|null
          */
         public ?array $metadata = null,
+        /**
+         * The refund's lines. Each carries `originalOrderLineId` (the refunded
+         * order's line id), `productType` and `productId`. Null means "no
+         * change": the webhook payload has no `lines` key (older payloads).
+         */
+        public ?RefundLineCollection $lines = null,
     ) {}
 }

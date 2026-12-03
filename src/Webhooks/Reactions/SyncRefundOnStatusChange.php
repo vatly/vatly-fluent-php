@@ -60,6 +60,7 @@ class SyncRefundOnStatusChange implements WebhookReactionInterface
                 subtotal: $event->subtotal->toCents(),
                 taxSummary: $event->taxSummary,
                 metadata: $event->metadata,
+                lines: $event->lines,
             ));
 
             return;
@@ -83,6 +84,7 @@ class SyncRefundOnStatusChange implements WebhookReactionInterface
             taxSummary: $event->taxSummary,
             hostCustomerId: $hostCustomerId,
             metadata: $event->metadata,
+            lines: $event->lines,
         ));
     }
 }

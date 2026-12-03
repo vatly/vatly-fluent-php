@@ -6,9 +6,14 @@ namespace Vatly\Fluent\Tests\Webhooks;
 
 use Mockery;
 use Vatly\API\VatlyApiClient;
+use Vatly\Fluent\Contracts\CustomerBindingRepository;
 use Vatly\Fluent\Contracts\EventDispatcherInterface;
+use Vatly\Fluent\Contracts\RefundInterface;
+use Vatly\Fluent\Contracts\RefundRepositoryInterface;
 use Vatly\Fluent\Contracts\WebhookCallRepositoryInterface;
 use Vatly\Fluent\Contracts\WebhookReactionInterface;
+use Vatly\Fluent\Data\StoreRefundData;
+use Vatly\Fluent\Data\UpdateRefundData;
 use Vatly\API\Webhooks\Events\CheckoutPaid;
 use Vatly\API\Webhooks\Events\OneOffProductArchived;
 use Vatly\API\Webhooks\Events\OneOffProductUnarchived;
@@ -28,6 +33,7 @@ use Vatly\Fluent\Exceptions\InvalidWebhookSignatureException;
 use Vatly\Fluent\Exceptions\WebhookModeMismatchException;
 use Vatly\API\Webhooks\WebhookEventFactory;
 use Vatly\Fluent\Tests\TestCase;
+use Vatly\Fluent\Webhooks\Reactions\SyncRefundOnStatusChange;
 use Vatly\Fluent\Webhooks\WebhookProcessor;
 
 /**
@@ -500,6 +506,104 @@ class WebhookProcessorTest extends TestCase
         $this->processor->handle($payload, $signature);
     }
 
+    public function test_a_refund_webhook_stores_its_lines_and_ignores_fields_and_values_it_does_not_know(): void
+    {
+        $line = fn (string $id, array $extra) => $extra + [
+            'id' => $id,
+            'resource' => 'refundline',
+            'description' => 'Refund',
+            'quantity' => 1,
+            'basePrice' => ['currency' => 'EUR', 'value' => '8.26'],
+            'total' => ['currency' => 'EUR', 'value' => '10.00'],
+            'subtotal' => ['currency' => 'EUR', 'value' => '8.26'],
+            'taxes' => [],
+        ];
+
+        $object = $this->fatRefund('refund_lines_1', 'a_status_from_the_future', [
+            $line('refund_item_1', [
+                'originalOrderLineId' => 'order_item_course',
+                'productType' => 'one_off_product',
+                'productId' => 'one_off_product_course',
+            ]),
+            $line('refund_item_2', [
+                'originalOrderLineId' => 'order_item_new_kind',
+                'productType' => 'a_product_type_from_the_future',
+                'productId' => 'future_product_1',
+                'aLineFieldFromTheFuture' => ['nested' => true],
+            ]),
+        ]);
+        $object['aRefundFieldFromTheFuture'] = 'ignored';
+
+        $payload = $this->makePayload(
+            id: 'webhook_event_refund_lines',
+            eventName: 'refund.completed',
+            entityType: 'refund',
+            entityId: 'refund_lines_1',
+            object: $object,
+        );
+
+        $refunds = Mockery::mock(RefundRepositoryInterface::class);
+        $refunds->shouldReceive('findByVatlyId')->with('refund_lines_1')->once()->andReturnNull();
+        $refunds->shouldReceive('store')->once()->with(Mockery::on(function (StoreRefundData $data) {
+            $lines = $data->lines === null ? [] : iterator_to_array($data->lines);
+
+            return $data->status === 'a_status_from_the_future'
+                && count($lines) === 2
+                && $lines[0]->originalOrderLineId === 'order_item_course'
+                && $lines[0]->productType === 'one_off_product'
+                && $lines[0]->productId === 'one_off_product_course'
+                && $lines[1]->originalOrderLineId === 'order_item_new_kind'
+                && $lines[1]->productType === 'a_product_type_from_the_future'
+                && $lines[1]->productId === 'future_product_1'
+                && $lines[1]->subtotal->toCents() === 826;
+        }))->andReturnNull();
+
+        $this->processRefundWebhook($payload, $refunds);
+    }
+
+    public function test_a_refund_webhook_without_lines_updates_the_refund_with_null_lines(): void
+    {
+        $object = $this->fatRefund('refund_old_1', 'refunded', []);
+        unset($object['lines']);
+
+        $payload = $this->makePayload(
+            id: 'webhook_event_refund_old',
+            eventName: 'refund.failed',
+            entityType: 'refund',
+            entityId: 'refund_old_1',
+            object: $object,
+        );
+
+        $existing = Mockery::mock(RefundInterface::class);
+        $refunds = Mockery::mock(RefundRepositoryInterface::class);
+        $refunds->shouldReceive('findByVatlyId')->with('refund_old_1')->once()->andReturn($existing);
+        $refunds->shouldReceive('update')->once()->with($existing, Mockery::on(
+            fn (UpdateRefundData $data) => $data->status === 'refunded' && $data->lines === null,
+        ))->andReturn($existing);
+
+        $this->processRefundWebhook($payload, $refunds);
+    }
+
+    private function processRefundWebhook(string $payload, RefundRepositoryInterface $refunds): void
+    {
+        $bindings = Mockery::mock(CustomerBindingRepository::class);
+        $bindings->shouldReceive('hostCustomerIdFor')->andReturnNull();
+        $bindings->shouldReceive('record');
+
+        $this->repository->shouldReceive('record')->once();
+        $this->dispatcher->shouldReceive('dispatch')->once();
+
+        $processor = new WebhookProcessor(
+            $this->eventFactory,
+            $this->repository,
+            $this->dispatcher,
+            $this->secret,
+            reactions: [new SyncRefundOnStatusChange($refunds, $bindings)],
+        );
+
+        $processor->handle($payload, $this->makeSignatureHeader($payload, $this->secret));
+    }
+
     public function test_it_dispatches_unsupported_webhook_received_for_unknown_events(): void
     {
         $payload = $this->makePayload(
@@ -712,6 +816,30 @@ class WebhookProcessorTest extends TestCase
             ),
             'metadata' => null,
             'lines' => [],
+        ];
+    }
+
+    /**
+     * The fat (signed) `refund` webhook `object`.
+     *
+     * @param array<int, array<string, mixed>> $lines
+     *
+     * @return array<string, mixed>
+     */
+    private function fatRefund(string $id, string $status, array $lines): array
+    {
+        return [
+            'id' => $id,
+            'resource' => 'refund',
+            'createdAt' => '2024-01-15T10:00:00+00:00',
+            'testmode' => false,
+            'status' => $status,
+            'customerId' => 'cus_456',
+            'originalOrderId' => 'ord_original_1',
+            'total' => ['currency' => 'EUR', 'value' => '20.00'],
+            'subtotal' => ['currency' => 'EUR', 'value' => '16.52'],
+            'taxSummary' => [],
+            'lines' => $lines,
         ];
     }
 }

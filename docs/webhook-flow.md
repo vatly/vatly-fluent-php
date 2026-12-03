@@ -35,7 +35,7 @@ In production, let that callback write outbox jobs on the same transaction as yo
 | `refund.completed`, `refund.failed`, `refund.canceled` | Store or update only when a refund repository is wired. |
 | `order.chargeback_received`, `order.chargeback_reversed` | Store or update only when a chargeback repository is wired. The order stays `paid`. |
 
-Order and subscription creation resolve `hostCustomerId` through your binding repository. It can be `null`. The store DTOs carry `testmode`; persist it. Order, refund, and chargeback store DTOs also carry totals, currency, and tax details. Refund store and update DTOs carry the refund's `metadata`, or `null` when none was sent.
+Order and subscription creation resolve `hostCustomerId` through your binding repository. It can be `null`. The store DTOs carry `testmode`; persist it. Order, refund, and chargeback store DTOs also carry totals, currency, and tax details. Refund store and update DTOs carry the refund's `metadata`, or `null` when none was sent. They also carry the refund's `lines`: each line's `originalOrderLineId` is the id of the refunded order line, with that line's `productType` and `productId`, so you can tell which order item a partial refund was for. `productType` is the raw API string and new values may appear. `lines` is `null` when the payload has none; on update, treat that as "no change".
 
 All entity stores can return `null` for an unroutable record. Successful new paid-order and subscription stores dispatch `OrderWasCreatedFromWebhook` and `SubscriptionWasCreatedFromWebhook`. Updates do not dispatch those local-created events. This distinction is not a concurrency lock: enforce unique IDs and transactions in storage.
 
