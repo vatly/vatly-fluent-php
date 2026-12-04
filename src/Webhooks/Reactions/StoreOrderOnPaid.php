@@ -76,6 +76,7 @@ class StoreOrderOnPaid implements WebhookReactionInterface
             // Lines are immutable once paid, so they're only written on the
             // initial store — the update path above leaves existing lines as-is.
             lines: $event->lines,
+            discounts: $event->discounts,
         ));
 
         // Driver may legitimately decline to persist (store() returns null) —

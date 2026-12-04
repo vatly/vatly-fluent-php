@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Vatly\Fluent;
 
 use Vatly\API\Resources\Order as ApiOrder;
+use Vatly\API\Types\Discount;
 use Vatly\Fluent\Actions\GetOrder;
 use Vatly\Fluent\Contracts\ChargebackInterface;
 use Vatly\Fluent\Contracts\ChargebackReader;
@@ -122,6 +123,22 @@ class OrderHandle
     public function invoiceUrl(): ?string
     {
         return $this->apiOrder()->links->customerInvoice?->href;
+    }
+
+    /**
+     * The discounts on the order, per the live API order.
+     *
+     * Each discount is listed once with the amount it takes off all lines
+     * added up. `amount` excludes VAT, also on tax-inclusive prices.
+     * `discountType` is `percentage` or `fixed_amount` (see
+     * {@see \Vatly\API\Types\DiscountType}); treat any other value as a
+     * discount of an unknown kind. Empty when the order has no discount.
+     *
+     * @return Discount[]
+     */
+    public function discounts(): array
+    {
+        return $this->apiOrder()->discounts;
     }
 
     // --- API-sourced reversal helpers ---

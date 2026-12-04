@@ -7,6 +7,8 @@ namespace Vatly\Fluent\Tests;
 use Mockery;
 use Vatly\API\Resources\Links\OrderLinks;
 use Vatly\API\Resources\Order as ApiOrder;
+use Vatly\API\Types\Discount;
+use Vatly\API\Types\DiscountType;
 use Vatly\API\Types\Link;
 use Vatly\API\Types\Money as ApiMoney;
 use Vatly\API\VatlyApiClient;
@@ -243,6 +245,23 @@ class OrderHandleTest extends TestCase
         $handle->isReversed();
         $handle->isPartiallyReversed();
         $handle->isFullyReversed();
+    }
+
+    public function test_discounts_read_the_live_api_order(): void
+    {
+        $discount = new Discount('discount_1', 'Black Friday', DiscountType::PERCENTAGE, '20.00', new ApiMoney('EUR', '20.00'));
+        $apiOrder = $this->buildApiOrder(invoiceHref: null);
+        $apiOrder->discounts = [$discount];
+
+        $getOrder = Mockery::mock(GetOrder::class);
+        $getOrder->shouldReceive('execute')->with('order_abc')->once()->andReturn($apiOrder);
+
+        $order = Mockery::mock(OrderInterface::class);
+        $order->shouldReceive('getVatlyId')->andReturn('order_abc');
+
+        $handle = new OrderHandle(order: $order, getOrderAction: $getOrder);
+
+        $this->assertSame([$discount], $handle->discounts());
     }
 
     private function buildApiOrder(

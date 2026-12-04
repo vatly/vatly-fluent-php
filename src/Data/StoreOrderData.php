@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Vatly\Fluent\Data;
 
+use Vatly\API\Types\Discount;
 use Vatly\API\Types\OrderLineData;
 use Vatly\API\Types\TaxSummaryCollection;
 
@@ -36,5 +37,14 @@ class StoreOrderData
          * @var OrderLineData[]
          */
         public array $lines = [],
+        /**
+         * Every discount on the order, each listed once with the amount it
+         * takes off all lines added up (excluding VAT). Each line's share is on
+         * its {@see OrderLineData::$discounts}; match them by `id`. Empty when
+         * the order has no discount.
+         *
+         * @var Discount[]
+         */
+        public array $discounts = [],
     ) {}
 }
