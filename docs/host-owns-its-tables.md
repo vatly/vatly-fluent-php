@@ -88,7 +88,7 @@ final class HostOrders implements OrderRepositoryInterface
 
 `store()` here means attach the Vatly ID and confirm an existing row, not insert. Once attached, the built-in reaction finds that ID and calls `update()` on redelivery. The wrapper includes every current `OrderInterface` method, including `isTestmode()`.
 
-This minimal adapter stores order summary fields only. Extend your writer to save subtotal, tax summary, metadata, cancellation reason, and lines if your host needs them. Do not overwrite fields when an update DTO leaves them `null`. Use [Webhooks](Webhooks.md) to make attachment, audit, and fulfillment atomic. Missing routing data may return `null`; database failures must throw.
+This minimal adapter stores order summary fields only. Extend your writer to save subtotal, tax summary, metadata, cancellation reason, lines, and discounts if your host needs them. Do not overwrite fields when an update DTO leaves them `null`. Use [Webhooks](Webhooks.md) to make attachment, audit, and fulfillment atomic. Missing routing data may return `null`; database failures must throw.
 
 ## Route renewals separately
 

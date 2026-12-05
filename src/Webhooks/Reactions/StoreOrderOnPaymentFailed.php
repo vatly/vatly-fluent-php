@@ -81,6 +81,7 @@ class StoreOrderOnPaymentFailed implements WebhookReactionInterface
             // order's only one: StoreOrderOnPaid's later update leaves lines
             // as-is, so the lines (and their subscription link) land here.
             lines: $event->lines,
+            discounts: $event->discounts,
         ));
     }
 }

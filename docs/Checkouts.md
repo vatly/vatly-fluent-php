@@ -69,7 +69,7 @@ For a fixed amount, call `withAmountDiscount('10.00', 'Welcome')` instead. It ta
 - The description, up to 255 characters, is shown on the checkout, the receipt and the invoice.
 - A checkout takes one discount for now. Each call adds one, so a second call returns a `422` from the API.
 
-The paid order lists the discount under `discounts`, and each line its share; see the [Discounts guide](https://docs.vatly.com/guides/discounts).
+Discounts are alpha and may change. The paid order lists the discount under `discounts`, and each line its share; read them with `$vatly->order($localOrder)->discounts()` (see [Orders](Orders.md#show-discounts)) or the [Discounts guide](https://docs.vatly.com/guides/discounts).
 
 ## Override a price
 

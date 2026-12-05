@@ -8,6 +8,8 @@ use Mockery;
 use Vatly\Fluent\Contracts\CustomerBindingRepository;
 use Vatly\Fluent\Contracts\OrderInterface;
 use Vatly\Fluent\Contracts\OrderRepositoryInterface;
+use Vatly\API\Types\Discount;
+use Vatly\API\Types\DiscountType;
 use Vatly\API\Types\Money;
 use Vatly\API\Types\OrderLineData;
 use Vatly\API\Types\OrderLineRelatedResources;
@@ -190,8 +192,11 @@ class StoreOrderOnPaymentFailedTest extends TestCase
         (new StoreOrderOnPaymentFailed($updateRepo, Mockery::mock(CustomerBindingRepository::class)))->handle($event);
     }
 
-    public function test_it_forwards_order_lines_into_store_order_data(): void
+    public function test_it_forwards_order_lines_and_discounts_into_store_order_data(): void
     {
+        // A first payment after a trial carries the checkout's discount.
+        $discount = new Discount('discount_1', null, DiscountType::FIXED_AMOUNT, null, new Money('EUR', '8.26'));
+
         // A failed renewal: when it's paid on retry, StoreOrderOnPaid only
         // updates this row, so the lines must be stored now.
         $lines = [
@@ -206,6 +211,7 @@ class StoreOrderOnPaymentFailedTest extends TestCase
                 productType: 'subscription',
                 productId: 'subscription_abc',
                 relatedResources: new OrderLineRelatedResources('subscription_abc'),
+                discounts: [$discount],
             ),
         ];
 
@@ -213,20 +219,23 @@ class StoreOrderOnPaymentFailedTest extends TestCase
         $repo->shouldReceive('findByVatlyId')->with('ord_1')->once()->andReturnNull();
         $repo->shouldReceive('store')->once()->with(Mockery::on(
             fn (StoreOrderData $data) => $data->lines === $lines
-                && $data->lines[0]->relatedResources?->subscriptionId === 'subscription_abc',
+                && $data->lines[0]->relatedResources?->subscriptionId === 'subscription_abc'
+                && $data->lines[0]->discounts === [$discount]
+                && $data->discounts === [$discount],
         ))->andReturn(Mockery::mock(OrderInterface::class));
 
         $bindings = Mockery::mock(CustomerBindingRepository::class);
         $bindings->shouldReceive('hostCustomerIdFor')->andReturn(null);
         $bindings->shouldReceive('record')->once();
 
-        (new StoreOrderOnPaymentFailed($repo, $bindings))->handle($this->makeEvent(lines: $lines));
+        (new StoreOrderOnPaymentFailed($repo, $bindings))->handle($this->makeEvent(lines: $lines, discounts: [$discount]));
     }
 
     /**
      * @param OrderLineData[] $lines
+     * @param Discount[] $discounts
      */
-    private function makeEvent(?TaxSummaryCollection $taxSummary = null, string $status = 'pending', array $lines = []): OrderPaymentFailed
+    private function makeEvent(?TaxSummaryCollection $taxSummary = null, string $status = 'pending', array $lines = [], array $discounts = []): OrderPaymentFailed
     {
         return new OrderPaymentFailed(
             customerId: 'cus_1',
@@ -239,6 +248,7 @@ class StoreOrderOnPaymentFailedTest extends TestCase
             paymentMethod: 'sepa_direct_debit',
             testmode: true,
             lines: $lines,
+            discounts: $discounts,
         );
     }
 

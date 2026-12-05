@@ -34,6 +34,24 @@ The order remains `paid` after a reversal; do not invent a refunded order status
 
 `refunds()`, `chargebacks()`, and `lines()` are local reads. Each returns an empty array if its optional repository is not wired. That does not prove the API has no such records. Wire refund and chargeback repositories to persist their events. Persist lines in your order writer and supply an order-line repository to read them back.
 
+## Show discounts
+
+Read the discounts on an order, such as one added with `withPercentageDiscount()` or `withAmountDiscount()` at checkout:
+
+```php
+use Vatly\API\Types\DiscountType;
+
+foreach ($vatly->order($localOrder)->discounts() as $discount) {
+    $label = $discount->description ?? 'Discount';
+    $off = $discount->amount->value; // decimal string, excluding VAT
+    $percentage = $discount->discountType === DiscountType::PERCENTAGE ? $discount->percentage : null;
+}
+```
+
+`discounts()` reads the live API order, from the same snapshot as `invoiceUrl()`. Each discount is listed once with the amount it takes off all lines added up. `amount` always excludes VAT, also when prices include it: €10.00 off a €121.00 price at 21% reads 8.26. `discountType` is `percentage` or `fixed_amount`; treat any other value as a discount of an unknown kind. The array is empty when the order has no discount.
+
+To keep discounts locally, persist them from your writers. A new order's `StoreOrderData::$discounts` lists the order's discounts, and each `OrderLineData::$discounts` holds that line's share; match them by `id`. A line's `subtotal` and `total` are already net of its discounts; `basePrice` is before them. Discounts are alpha and may change.
+
 ## Find a subscription's orders
 
 List the local lines of every order a subscription generated, including the initial signup order, through the order-line repository you wired:

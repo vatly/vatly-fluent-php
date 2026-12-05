@@ -26,6 +26,10 @@ interface OrderLineWriter
      * {@see OrderLineReader::listForSubscription()} can find the initial
      * signup order, not only renewals.
      *
+     * `$data->discounts` holds this line's share of each order discount; its
+     * `subtotal` and `total` are already net of them. Persist them if your
+     * host shows discounts per line.
+     *
      * Returns `null` when the driver legitimately cannot route the store
      * (e.g. it can't locate the parent order locally). Built-in reactions
      * tolerate null.
