@@ -33,6 +33,13 @@ use Vatly\Fluent\Exceptions\InvalidWebhookSignatureException;
 use Vatly\Fluent\Exceptions\WebhookModeMismatchException;
 use Vatly\API\Webhooks\WebhookEventFactory;
 use Vatly\Fluent\Tests\TestCase;
+use Vatly\Fluent\Contracts\ChargebackRepositoryInterface;
+use Vatly\Fluent\Contracts\OrderInterface;
+use Vatly\Fluent\Contracts\OrderRepositoryInterface;
+use Vatly\Fluent\Data\StoreOrderData;
+use Vatly\Fluent\Webhooks\Reactions\StoreOrderOnPaid;
+use Vatly\Fluent\Webhooks\Reactions\StoreOrderOnPaymentFailed;
+use Vatly\Fluent\Webhooks\Reactions\SyncChargebackOnStatusChange;
 use Vatly\Fluent\Webhooks\Reactions\SyncRefundOnStatusChange;
 use Vatly\Fluent\Webhooks\WebhookProcessor;
 
@@ -582,6 +589,125 @@ class WebhookProcessorTest extends TestCase
         ))->andReturn($existing);
 
         $this->processRefundWebhook($payload, $refunds);
+    }
+
+    /**
+     * Amounts reach the persistence DTOs in the currency's minor unit: cents
+     * for EUR, whole yen for JPY (0 decimals), fils for BHD (3 decimals).
+     *
+     * @dataProvider minorUnitCurrencies
+     */
+    public function test_money_webhooks_store_amounts_in_the_currency_minor_unit(
+        string $currency,
+        string $total,
+        string $subtotal,
+        string $tax,
+        int $totalMinor,
+        int $subtotalMinor,
+        int $taxMinor,
+    ): void {
+        $money = fn (string $value) => ['currency' => $currency, 'value' => $value];
+        $taxSummary = [[
+            'taxRate' => ['name' => 'VAT', 'percentage' => 10.0, 'taxablePercentage' => 100.0],
+            'amount' => $money($tax),
+        ]];
+        $order = fn (string $status) => $this->fatOrder([
+            'id' => 'ord_1',
+            'customerId' => 'cus_456',
+            'status' => $status,
+            'total' => $money($total),
+            'subtotal' => $money($subtotal),
+            'taxRates' => [['name' => 'VAT', 'percentage' => 10.0, 'taxablePercentage' => 100.0, 'amount' => $tax]],
+        ]);
+        $refund = ['total' => $money($total), 'subtotal' => $money($subtotal), 'taxSummary' => $taxSummary]
+            + $this->fatRefund('refund_1', 'completed', []);
+        $chargeback = [
+            'id' => 'chargeback_1',
+            'resource' => 'chargeback',
+            'customerId' => 'cus_456',
+            'createdAt' => '2024-01-15T10:00:00+00:00',
+            'testmode' => false,
+            'status' => 'received',
+            'amount' => $money($total),
+            'settlementAmount' => $money($total),
+            'total' => $money($total),
+            'subtotal' => $money($subtotal),
+            'taxSummary' => $taxSummary,
+            'reason' => 'fraudulent',
+            'originalOrderId' => 'ord_1',
+        ];
+
+        $stored = [];
+        $capture = function (string $kind) use (&$stored) {
+            return function (object $data) use (&$stored, $kind) {
+                $stored[$kind] = $data;
+
+                return null;
+            };
+        };
+
+        $orders = Mockery::mock(OrderRepositoryInterface::class);
+        $orders->shouldReceive('findByVatlyId')->andReturnNull();
+        $orders->shouldReceive('store')->twice()->andReturnUsing(function (StoreOrderData $data) use (&$stored) {
+            $stored['order.'.$data->status] = $data;
+
+            return Mockery::mock(OrderInterface::class);
+        });
+        $refunds = Mockery::mock(RefundRepositoryInterface::class);
+        $refunds->shouldReceive('findByVatlyId')->andReturnNull();
+        $refunds->shouldReceive('store')->once()->andReturnUsing($capture('refund'));
+        $chargebacks = Mockery::mock(ChargebackRepositoryInterface::class);
+        $chargebacks->shouldReceive('findByVatlyId')->andReturnNull();
+        $chargebacks->shouldReceive('store')->once()->andReturnUsing($capture('chargeback'));
+        $bindings = Mockery::mock(CustomerBindingRepository::class);
+        $bindings->shouldReceive('hostCustomerIdFor')->andReturnNull();
+        $bindings->shouldReceive('record');
+
+        $this->repository->shouldReceive('record');
+        $this->dispatcher->shouldReceive('dispatch');
+
+        $processor = new WebhookProcessor(
+            $this->eventFactory,
+            $this->repository,
+            $this->dispatcher,
+            $this->secret,
+            reactions: [
+                new StoreOrderOnPaid($orders, $bindings, $this->dispatcher),
+                new StoreOrderOnPaymentFailed($orders, $bindings),
+                new SyncRefundOnStatusChange($refunds, $bindings),
+                new SyncChargebackOnStatusChange($chargebacks, $bindings),
+            ],
+        );
+
+        foreach ([
+            ['order.paid', 'order', 'ord_1', $order('paid')],
+            ['order.payment_failed', 'order', 'ord_1', $order('pending')],
+            ['refund.completed', 'refund', 'refund_1', $refund],
+            ['order.chargeback_received', 'chargeback', 'ord_1', $chargeback],
+        ] as $i => [$eventName, $entityType, $entityId, $object]) {
+            $payload = $this->makePayload("webhook_event_{$i}", $eventName, $entityType, $entityId, $object);
+            $processor->handle($payload, $this->makeSignatureHeader($payload, $this->secret));
+        }
+
+        self::assertSame(['order.paid', 'order.pending', 'refund', 'chargeback'], array_keys($stored));
+        foreach ($stored as $kind => $data) {
+            self::assertSame($totalMinor, $data->total, "{$kind} total");
+            self::assertSame($subtotalMinor, $data->subtotal, "{$kind} subtotal");
+            self::assertSame($currency, $data->currency, "{$kind} currency");
+            self::assertSame($taxMinor, $data->taxSummary->items[0]->amount->toMinorUnits(), "{$kind} tax");
+        }
+    }
+
+    /**
+     * @return array<string, array{string, string, string, string, int, int, int}>
+     */
+    public static function minorUnitCurrencies(): array
+    {
+        return [
+            'EUR, unchanged: cents' => ['EUR', '99.00', '81.82', '17.18', 9900, 8182, 1718],
+            'JPY: whole yen, not yen x 100' => ['JPY', '1234', '1122', '112', 1234, 1122, 112],
+            'BHD: fils, no truncated third decimal' => ['BHD', '12.345', '11.223', '1.122', 12345, 11223, 1122],
+        ];
     }
 
     private function processRefundWebhook(string $payload, RefundRepositoryInterface $refunds): void

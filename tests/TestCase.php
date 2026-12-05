@@ -24,7 +24,7 @@ abstract class TestCase extends BaseTestCase
      *
      * api-php's webhook event DTOs now carry Money (decimal-string + currency)
      * rather than raw int cents; this keeps test fixtures terse while exercising
-     * the round-trip that the reactions flatten back via {@see Money::toCents()}.
+     * the round-trip that the reactions flatten back via {@see Money::toMinorUnits()}.
      */
     protected static function money(int $cents, string $currency = 'EUR'): Money
     {

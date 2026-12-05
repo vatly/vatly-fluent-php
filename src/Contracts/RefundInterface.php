@@ -23,7 +23,7 @@ interface RefundInterface
     public function getStatus(): string;
 
     /**
-     * Get the refund total, in integer cents.
+     * Get the refund total, in integer minor units of its currency (cents for EUR, yen for JPY).
      */
     public function getTotal(): int;
 

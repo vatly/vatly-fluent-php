@@ -55,7 +55,7 @@ Enforce unique Vatly IDs in storage and binding uniqueness in both directions. A
 
 ## Apply partial updates correctly
 
-`Store*Data` and `Update*Data` carry local persistence data. Amounts are integer cents with a separate currency. SDK resources and money-bearing webhook events use `Money` objects instead; use `toCents()` at your own persistence boundary.
+`Store*Data` and `Update*Data` carry local persistence data. Amounts are integers in the currency's minor unit (cents for EUR and USD, yen for JPY, fils for BHD) with a separate currency. SDK resources and money-bearing webhook events use `Money` objects instead; use `toMinorUnits()` at your own persistence boundary; `toCents()` throws for a currency without 2 decimals.
 
 In updates, `null` normally means leave the stored value alone. Subscription updates have explicit `clearEndsAt` and `clearMandate` flags. A non-null mandate replaces both its method and masked identifier; do not keep an old card's last four digits when a new mandate has no identifier.
 

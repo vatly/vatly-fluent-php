@@ -41,13 +41,13 @@ class StoreOrderOnPaymentFailed implements WebhookReactionInterface
         if ($existing !== null) {
             $this->orders->update($existing, new UpdateOrderData(
                 status: $event->status,
-                // Flatten Money → integer cents at the persistence edge; the
+                // Flatten Money → integer minor units at the persistence edge; the
                 // currency now travels on the Money value object.
-                total: $event->total->toCents(),
+                total: $event->total->toMinorUnits(),
                 currency: $event->total->currency,
                 invoiceNumber: $event->invoiceNumber,
                 paymentMethod: $event->paymentMethod,
-                subtotal: $event->subtotal->toCents(),
+                subtotal: $event->subtotal->toMinorUnits(),
                 taxSummary: $event->taxSummary,
                 metadata: $event->metadata,
             ));
@@ -68,11 +68,11 @@ class StoreOrderOnPaymentFailed implements WebhookReactionInterface
             vatlyId: $event->orderId,
             customerId: $event->customerId,
             status: $event->status,
-            total: $event->total->toCents(),
+            total: $event->total->toMinorUnits(),
             currency: $event->total->currency,
             invoiceNumber: $event->invoiceNumber,
             paymentMethod: $event->paymentMethod,
-            subtotal: $event->subtotal->toCents(),
+            subtotal: $event->subtotal->toMinorUnits(),
             taxSummary: $event->taxSummary,
             testmode: $event->testmode,
             hostCustomerId: $hostCustomerId,

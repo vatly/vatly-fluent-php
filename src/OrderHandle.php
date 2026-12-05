@@ -133,21 +133,21 @@ class OrderHandle
     // underlying API order is fetched once and memoized per handle instance.
 
     /**
-     * Subtotal (net of tax, in integer cents) that has been reversed —
+     * Subtotal (net of tax, in integer minor units of the order currency, e.g. cents for EUR) that has been reversed —
      * refunded and/or charged back — per the live API order.
      */
     public function reversedSubtotal(): int
     {
-        return $this->apiOrder()->reversedSubtotal->toCents();
+        return $this->apiOrder()->reversedSubtotal->toMinorUnits();
     }
 
     /**
-     * Subtotal (net of tax, in integer cents) still available to reverse per
+     * Subtotal (net of tax, in integer minor units of the order currency, e.g. cents for EUR) still available to reverse per
      * the live API order.
      */
     public function refundableSubtotal(): int
     {
-        return $this->apiOrder()->refundableSubtotal->toCents();
+        return $this->apiOrder()->refundableSubtotal->toMinorUnits();
     }
 
     /**

@@ -58,9 +58,9 @@ class SyncChargebackOnStatusChange implements WebhookReactionInterface
                 // otherwise leave the field untouched (UpdateChargebackData
                 // treats null as "no change"). Currency is still a standalone
                 // field on these DTOs, so read it directly off the event.
-                total: $event->total?->toCents(),
+                total: $event->total?->toMinorUnits(),
                 currency: $event->currency,
-                subtotal: $event->subtotal?->toCents(),
+                subtotal: $event->subtotal?->toMinorUnits(),
                 taxSummary: $event->taxSummary,
                 reason: $event->reason,
             ));
@@ -81,12 +81,12 @@ class SyncChargebackOnStatusChange implements WebhookReactionInterface
             // StoreChargebackData::$total is a non-null int; nullable Money
             // flattens to 0 when the sparse (un-enriched) webhook carried no
             // amount. Currency stays a standalone event field here.
-            total: $event->total?->toCents() ?? 0,
+            total: $event->total?->toMinorUnits() ?? 0,
             currency: $event->currency,
             originalOrderId: $event->originalOrderId,
             testmode: $event->testmode,
             reason: $event->reason,
-            subtotal: $event->subtotal?->toCents(),
+            subtotal: $event->subtotal?->toMinorUnits(),
             taxSummary: $event->taxSummary,
             hostCustomerId: $hostCustomerId,
         ));
