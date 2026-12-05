@@ -43,17 +43,17 @@ interface OrderLineInterface
     public function getQuantity(): int;
 
     /**
-     * Get the line base price (per-unit, before quantity), in integer cents.
+     * Get the line base price (per-unit, before quantity), in integer minor units of its currency (cents for EUR, yen for JPY).
      */
     public function getBasePrice(): int;
 
     /**
-     * Get the line total (gross, including tax), in integer cents.
+     * Get the line total (gross, including tax), in integer minor units of its currency (cents for EUR, yen for JPY).
      */
     public function getTotal(): int;
 
     /**
-     * Get the line subtotal (net of tax), in integer cents.
+     * Get the line subtotal (net of tax), in integer minor units of its currency (cents for EUR, yen for JPY).
      */
     public function getSubtotal(): int;
 

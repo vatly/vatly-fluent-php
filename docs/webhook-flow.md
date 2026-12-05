@@ -56,8 +56,8 @@ Refund and chargeback events still dispatch when their optional repositories are
 
 ## Money and snapshots
 
-Typed event classes are owned by `vatly-api-php` in `Vatly\API\Webhooks\Events`. Money-bearing events use `Money`, not integer amounts. For paid orders and refunds, read currency from `total->currency`; use `total->toCents()` for local integer cents. Chargeback amounts are nullable at the event contract level and retain a separate currency field.
+Typed event classes are owned by `vatly-api-php` in `Vatly\API\Webhooks\Events`. Money-bearing events use `Money`, not integer amounts. For paid orders and refunds, read currency from `total->currency`; use `total->toMinorUnits()` for a local integer amount in the currency's minor unit. Chargeback amounts are nullable at the event contract level and retain a separate currency field.
 
-Fluent builds events from the signed resource snapshot without a follow-up GET. Its reactions flatten money to integer cents in persistence DTOs. They do not save subscription prices or build entitlement policy for you. Reversal totals are read live through the [order handle](Orders.md), not synthesized into order statuses.
+Fluent builds events from the signed resource snapshot without a follow-up GET. Its reactions flatten money to integer minor units (cents for EUR and USD, yen for JPY, fils for BHD) in persistence DTOs. They do not save subscription prices or build entitlement policy for you. Reversal totals are read live through the [order handle](Orders.md), not synthesized into order statuses.
 
 See [Host tables](host-owns-its-tables.md) for routing initial payments and renewals, and the [API reference](https://docs.vatly.com/api-reference) for complete payload fields.

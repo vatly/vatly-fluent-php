@@ -26,7 +26,7 @@ interface ChargebackInterface
     public function getStatus(): string;
 
     /**
-     * Get the chargeback total, in integer cents.
+     * Get the chargeback total, in integer minor units of its currency (cents for EUR, yen for JPY).
      */
     public function getTotal(): int;
 

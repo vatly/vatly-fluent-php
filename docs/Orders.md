@@ -28,7 +28,7 @@ $chargebacks = $order->chargebacks();
 $lines = $order->lines();
 ```
 
-Reversal amounts are net of tax, in integer cents. They come from the live API, not a sum of your local records. The handle fetches the API order once and shares that snapshot with invoice and reversal helpers. Build a new handle when you need a fresh snapshot.
+Reversal amounts are net of tax, in integer minor units of the order currency (cents for EUR and USD, yen for JPY, fils for BHD). They come from the live API, not a sum of your local records. The handle fetches the API order once and shares that snapshot with invoice and reversal helpers. Build a new handle when you need a fresh snapshot.
 
 The order remains `paid` after a reversal; do not invent a refunded order status. Your application decides what a refund or dispute means for access.
 

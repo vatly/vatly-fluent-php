@@ -53,11 +53,11 @@ class SyncRefundOnStatusChange implements WebhookReactionInterface
         if ($existing !== null) {
             $this->refunds->update($existing, new UpdateRefundData(
                 status: $event->status,
-                // Flatten Money → integer cents at the persistence edge; the
+                // Flatten Money → integer minor units at the persistence edge; the
                 // currency now travels on the Money value object.
-                total: $event->total->toCents(),
+                total: $event->total->toMinorUnits(),
                 currency: $event->total->currency,
-                subtotal: $event->subtotal->toCents(),
+                subtotal: $event->subtotal->toMinorUnits(),
                 taxSummary: $event->taxSummary,
                 metadata: $event->metadata,
                 lines: $event->lines,
@@ -76,11 +76,11 @@ class SyncRefundOnStatusChange implements WebhookReactionInterface
             vatlyId: $event->refundId,
             customerId: $event->customerId,
             status: $event->status,
-            total: $event->total->toCents(),
+            total: $event->total->toMinorUnits(),
             currency: $event->total->currency,
             originalOrderId: $event->originalOrderId,
             testmode: $event->testmode,
-            subtotal: $event->subtotal->toCents(),
+            subtotal: $event->subtotal->toMinorUnits(),
             taxSummary: $event->taxSummary,
             hostCustomerId: $hostCustomerId,
             metadata: $event->metadata,
