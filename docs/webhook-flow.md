@@ -47,7 +47,7 @@ Partial updates use `null` for no change. Persist cancellation reasons if your h
 | --- | --- |
 | `subscription.update_scheduled` | Showing a pending next-cycle change from the typed `scheduledUpdate`. No current local plan change. |
 | `checkout.paid` | Checkout analytics or handoff. Use `order.paid` for full order persistence. |
-| `checkout.canceled`, `checkout.expired` | Abandoned-cart flows: the checkout ended unpaid. A canceled, failed or expired payment attempt does not end the checkout (the buyer picks another method in the same checkout) and sends no webhook. `checkout.failed` is no longer sent. |
+| `checkout.canceled`, `checkout.expired` | Abandoned-cart flows: the checkout ended unpaid. A canceled, failed or expired payment attempt does not end the checkout (the buyer picks another method in the same checkout) and sends no checkout event. `checkout.failed` is no longer created for payment attempts since 7 December 2026; an older event can still arrive as a retry, so keep any existing handler. Events created before that date also used `checkout.canceled` and `checkout.expired` for a single attempt. |
 | `webhook.setup` | Endpoint setup verification; acknowledge with 2xx. |
 | Product update, approval, rejection, archive, and unarchive events | Catalog notifications; no built-in storage. |
 | Unknown event names | `UnsupportedWebhookReceived`, so you can observe new events without inventing a handler. |
