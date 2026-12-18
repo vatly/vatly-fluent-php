@@ -10,7 +10,7 @@ composer require vatly/vatly-fluent-php
 
 > **Alpha — under active development. Every alpha release may include breaking changes. Lock the version you install and review the release notes before upgrading.**
 
-Fluent and the underlying `vatly/vatly-api-php` SDK are alpha, and Composer's default stable-only policy rejects them. The two `config` commands allow alpha releases while `prefer-stable` keeps your other dependencies on stable releases. Composer installs the latest alpha and records it in `composer.lock`.
+Fluent is alpha, and Composer's default stable-only policy rejects it. The two `config` commands allow alpha releases while `prefer-stable` keeps your other dependencies on stable releases, including the underlying `vatly/vatly-api-php` SDK, which is stable. Composer installs the latest Fluent alpha and records it in `composer.lock`.
 
 ## Set keys and return URLs
 
@@ -37,8 +37,8 @@ The default API URL is `https://api.vatly.com`. `ArrayConfiguration` also accept
 Every request's `User-Agent` names each package involved, with its version: the API client's tokens, then `vatly/vatly-fluent-php/<version>`. A package or plugin built on Fluent adds its own token after it, with its Composer package name and version:
 
 ```php
-$vatly->getApiClient()->addVersionString('acme/vatly-shop-plugin/1.4.0');
-// User-Agent: vatly/vatly-api-php/0.1.0-alpha.45 PHP/8.4.1 curl/8.14.1 vatly/vatly-fluent-php/0.8.0-alpha.42 acme/vatly-shop-plugin/1.4.0
+$vatly->getApiClient()->addVersionString('acme/vatly-shop-plugin/<version>');
+// User-Agent: vatly/vatly-api-php/<version> PHP/<version> curl/<version> vatly/vatly-fluent-php/<version> acme/vatly-shop-plugin/<version>
 ```
 
 ## Add storage only when you need it

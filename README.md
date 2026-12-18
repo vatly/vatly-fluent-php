@@ -21,7 +21,7 @@ composer config prefer-stable true
 composer require vatly/vatly-fluent-php
 ```
 
-Fluent and the underlying `vatly/vatly-api-php` SDK are alpha, so allow alpha releases first. `prefer-stable` keeps your other dependencies on stable releases. Composer installs the latest alpha and records it in `composer.lock`.
+Fluent is alpha, so allow alpha releases first. `prefer-stable` keeps your other dependencies on stable releases, including the underlying `vatly/vatly-api-php` SDK, which is stable. Composer installs the latest Fluent alpha and records it in `composer.lock`.
 
 ## Start a subscription checkout
 
