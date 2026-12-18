@@ -14,3 +14,11 @@ parameters:
         -
             identifier: trait.unused
             path: src/Concerns/DerivesSubscriptionState.php
+        # vatly-api-php ^1.0 (and alpha.46) declares listByEmail(): CustomerCollection,
+        # so the assert is always true there. It stays for ^0.1.0-alpha.45, which
+        # declares BaseResourcePage. Remove with the alpha range.
+        -
+            identifiers:
+                - function.alreadyNarrowedType
+                - instanceof.alwaysTrue
+            path: src/Actions/ListCustomersByEmail.php
