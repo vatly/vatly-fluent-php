@@ -33,7 +33,9 @@ use Vatly\Fluent\Exceptions\InvalidWebhookSignatureException;
 use Vatly\Fluent\Exceptions\WebhookModeMismatchException;
 use Vatly\API\Webhooks\WebhookEventFactory;
 use Vatly\Fluent\Tests\TestCase;
+use Vatly\Fluent\Contracts\ChargebackInterface;
 use Vatly\Fluent\Contracts\ChargebackRepositoryInterface;
+use Vatly\Fluent\Data\UpdateChargebackData;
 use Vatly\Fluent\Contracts\OrderInterface;
 use Vatly\Fluent\Contracts\OrderRepositoryInterface;
 use Vatly\Fluent\Data\StoreOrderData;
@@ -194,6 +196,100 @@ class WebhookProcessorTest extends TestCase
             ['customerDetails' => ['address' => ['city' => '[redacted]', 'lines' => ['[redacted]']]]],
             \Vatly\Fluent\Webhooks\WebhookCallRedactor::redact(['customerDetails' => ['address' => ['city' => 'Amsterdam', 'lines' => ['Keizersgracht 1']]]]),
         );
+    }
+
+    public function test_the_log_redacts_a_customer_objects_own_email_and_name(): void
+    {
+        // customer.newsletter_consent_given sends the customer itself as `object`.
+        $object = [
+            'id' => 'cus_456',
+            'resource' => 'customer',
+            'email' => 'erin@example.com',
+            'name' => 'Erin Tester',
+            'testmode' => false,
+            'createdAt' => '2024-01-15T10:00:00+00:00',
+            'metadata' => [],
+        ];
+        $payload = $this->makePayload(
+            id: 'webhook_event_newsletter',
+            eventName: 'customer.newsletter_consent_given',
+            entityType: 'customer',
+            entityId: 'cus_456',
+            object: $object,
+        );
+
+        $recorded = null;
+        $this->repository->shouldReceive('record')->once()->withArgs(
+            function (string $id, string $resource, string $eventName, string $entityType, string $entityId, bool $testmode, \DateTimeInterface $createdAt, array $object) use (&$recorded) {
+                $recorded = $object;
+
+                return true;
+            }
+        );
+        // Listeners still get the customer's real email.
+        $this->dispatcher->shouldReceive('dispatch')->once()->withArgs(
+            fn (object $event) => $event instanceof UnsupportedWebhookReceived && $event->object['email'] === 'erin@example.com'
+        );
+
+        $this->processor->handle($payload, $this->makeSignatureHeader($payload, $this->secret));
+
+        self::assertSame(array_replace($object, ['email' => '[redacted]', 'name' => '[redacted]']), $recorded);
+        self::assertSame(array_keys($object), array_keys($recorded));
+    }
+
+    public function test_the_log_keeps_the_top_level_name_and_email_of_other_resources(): void
+    {
+        $plan = ['id' => 'plan_1', 'resource' => 'subscription_plan', 'name' => 'Pro', 'email' => 'not-personal'];
+
+        self::assertSame($plan, \Vatly\Fluent\Webhooks\WebhookCallRedactor::redact($plan));
+    }
+
+    public function test_a_completed_chargeback_updates_the_local_row(): void
+    {
+        $existing = Mockery::mock(ChargebackInterface::class);
+        $chargebacks = Mockery::mock(ChargebackRepositoryInterface::class);
+        $chargebacks->shouldReceive('findByVatlyId')->with('chargeback_1')->once()->andReturn($existing);
+        $chargebacks->shouldReceive('update')->once()->with($existing, Mockery::on(
+            fn (UpdateChargebackData $data) => $data->status === 'lost'
+                && $data->total === 9900
+                && $data->subtotal === 8182
+                && $data->currency === 'EUR'
+                && $data->reason === 'fraudulent'
+                && $data->taxSummary?->items[0]->amount->toMinorUnits() === 1718,
+        ))->andReturn($existing);
+        $bindings = Mockery::mock(CustomerBindingRepository::class);
+        $bindings->shouldNotReceive('record');
+
+        $this->repository->shouldReceive('record')->once();
+        $this->dispatcher->shouldReceive('dispatch')->once();
+
+        $processor = new WebhookProcessor(
+            $this->eventFactory,
+            $this->repository,
+            $this->dispatcher,
+            $this->secret,
+            reactions: [new SyncChargebackOnStatusChange($chargebacks, $bindings)],
+        );
+
+        $payload = $this->makePayload('webhook_event_cb_completed', 'order.chargeback_completed', 'chargeback', 'ord_1', [
+            'id' => 'chargeback_1',
+            'resource' => 'chargeback',
+            'customerId' => 'cus_456',
+            'createdAt' => '2024-01-15T10:00:00+00:00',
+            'testmode' => false,
+            'status' => 'lost',
+            'amount' => ['currency' => 'EUR', 'value' => '99.00'],
+            'settlementAmount' => ['currency' => 'EUR', 'value' => '99.00'],
+            'total' => ['currency' => 'EUR', 'value' => '99.00'],
+            'subtotal' => ['currency' => 'EUR', 'value' => '81.82'],
+            'taxSummary' => [[
+                'taxRate' => ['name' => 'VAT', 'percentage' => 21.0, 'taxablePercentage' => 100.0],
+                'amount' => ['currency' => 'EUR', 'value' => '17.18'],
+            ]],
+            'reason' => 'fraudulent',
+            'originalOrderId' => 'ord_1',
+        ]);
+        $processor->handle($payload, $this->makeSignatureHeader($payload, $this->secret));
     }
 
     public function test_it_runs_matching_reactions_before_dispatching(): void
