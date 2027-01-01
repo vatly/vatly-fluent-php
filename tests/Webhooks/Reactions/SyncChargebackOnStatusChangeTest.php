@@ -13,6 +13,8 @@ use Vatly\Fluent\Data\UpdateChargebackData;
 use Vatly\API\Webhooks\Events\OrderChargebackReceived;
 use Vatly\API\Webhooks\Events\OrderChargebackReversed;
 use Vatly\API\Webhooks\Events\OrderPaid;
+use Vatly\API\Webhooks\Events\UnsupportedWebhookReceived;
+use Vatly\API\Webhooks\Events\WebhookReceived;
 use Vatly\Fluent\Tests\TestCase;
 use Vatly\API\Types\Money;
 use Vatly\API\Types\TaxSummaryCollection;
@@ -29,6 +31,8 @@ class SyncChargebackOnStatusChangeTest extends TestCase
 
         $this->assertTrue($reaction->supports($this->received('pending')));
         $this->assertTrue($reaction->supports($this->reversed('won')));
+        $this->assertTrue($reaction->supports($this->completed('lost')));
+        $this->assertFalse($reaction->supports(UnsupportedWebhookReceived::fromWebhook(new WebhookReceived('webhook_event_1', 'webhook_event', 'order.chargeback_opened', 'chargeback', 'ord_original_1', true, '2024-01-15T10:00:00Z', []))));
         $this->assertFalse($reaction->supports(new OrderPaid('cus_1', 'ord_1', 'paid', self::money(9900), self::money(8182), new TaxSummaryCollection([]), null, null, true)));
     }
 
@@ -71,6 +75,32 @@ class SyncChargebackOnStatusChangeTest extends TestCase
         $reaction->handle($this->reversed('won'));
     }
 
+    public function test_it_stores_a_completed_chargeback_it_has_not_seen(): void
+    {
+        $stored = Mockery::mock(ChargebackInterface::class);
+        $repo = Mockery::mock(ChargebackRepositoryInterface::class);
+        $repo->shouldReceive('findByVatlyId')->with('chargeback_1')->once()->andReturnNull();
+        $repo->shouldReceive('store')->once()->with(Mockery::on(function (StoreChargebackData $data) {
+            return $data->vatlyId === 'chargeback_1'
+                && $data->customerId === 'cus_1'
+                && $data->status === 'accepted'
+                && $data->total === 9900
+                && $data->subtotal === 8182
+                && $data->currency === 'EUR'
+                && $data->originalOrderId === 'ord_original_1'
+                && $data->testmode === true
+                && $data->reason === 'fraudulent'
+                && $data->hostCustomerId === 'host_42';
+        }))->andReturn($stored);
+
+        $bindings = Mockery::mock(CustomerBindingRepository::class);
+        $bindings->shouldReceive('hostCustomerIdFor')->with('cus_1')->once()->andReturn('host_42');
+        $bindings->shouldReceive('record')->with('cus_1')->once();
+
+        $reaction = new SyncChargebackOnStatusChange($repo, $bindings);
+        $reaction->handle($this->completed('accepted'));
+    }
+
     public function test_it_skips_binding_when_customer_id_is_empty(): void
     {
         $stored = Mockery::mock(ChargebackInterface::class);
@@ -106,6 +136,35 @@ class SyncChargebackOnStatusChangeTest extends TestCase
             taxSummary: new TaxSummaryCollection([]),
             currency: 'EUR',
         );
+    }
+
+    /**
+     * This SDK version has no typed event for `order.chargeback_completed`, so
+     * the factory returns it as an UnsupportedWebhookReceived.
+     */
+    private function completed(string $status): UnsupportedWebhookReceived
+    {
+        return UnsupportedWebhookReceived::fromWebhook(new WebhookReceived(
+            id: 'webhook_event_1',
+            resource: 'webhook_event',
+            eventName: 'order.chargeback_completed',
+            entityType: 'chargeback',
+            entityId: 'ord_original_1',
+            testmode: true,
+            createdAt: '2024-01-15T10:00:00Z',
+            object: [
+                'id' => 'chargeback_1',
+                'resource' => 'chargeback',
+                'customerId' => 'cus_1',
+                'testmode' => true,
+                'status' => $status,
+                'total' => ['currency' => 'EUR', 'value' => '99.00'],
+                'subtotal' => ['currency' => 'EUR', 'value' => '81.82'],
+                'taxSummary' => [],
+                'reason' => 'fraudulent',
+                'originalOrderId' => 'ord_original_1',
+            ],
+        ));
     }
 
     private function reversed(string $status): OrderChargebackReversed
